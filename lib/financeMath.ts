@@ -14,13 +14,13 @@ import type {
 
 export const CURRENCY_RATES_USD: Record<CurrencyCode, number> = {
   USD: 1,
-  INR: 86.5,
-  EUR: 0.92,
-  GBP: 0.79,
+  INR: 92.5534,
+  EUR: 0.9269,
+  GBP: 0.774,
   AED: 3.6725,
-  JPY: 152.5,
-  CAD: 1.42,
-  AUD: 1.58,
+  JPY: 161.4003,
+  CAD: 1.4375,
+  AUD: 1.5328,
 };
 
 export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
@@ -545,11 +545,14 @@ export function calculateDailyLife(state: DailyLifeState): DailyLifeResult {
 export function convertCurrency(
   amount: number,
   from: CurrencyCode,
-  to: CurrencyCode
+  to: CurrencyCode,
+  rates: Record<CurrencyCode, number> = CURRENCY_RATES_USD
 ): number {
   const safeAmount = sanitizeNonNegative(amount);
-  const usdValue = safeAmount / CURRENCY_RATES_USD[from];
-  return roundTo2(usdValue * CURRENCY_RATES_USD[to]);
+  const fromRate = rates[from] > 0 ? rates[from] : CURRENCY_RATES_USD[from];
+  const toRate = rates[to] > 0 ? rates[to] : CURRENCY_RATES_USD[to];
+  const usdValue = safeAmount / fromRate;
+  return roundTo2(usdValue * toRate);
 }
 
 export interface SalaryResult {
@@ -926,7 +929,8 @@ export function normalizeSnapshot(raw: unknown): FinancialSnapshot {
 
 export function generateFallbackReply(
   message: string,
-  rawSnapshot: FinancialSnapshot | Record<string, unknown> = DEFAULT_SNAPSHOT
+  rawSnapshot: FinancialSnapshot | Record<string, unknown> = DEFAULT_SNAPSHOT,
+  rates: Record<CurrencyCode, number> = CURRENCY_RATES_USD
 ): { reply: string; detectedTool: ToolId | null } {
   const snapshot = normalizeSnapshot(rawSnapshot);
   const detectedTool = detectToolFromMessage(message);
@@ -971,10 +975,11 @@ export function generateFallbackReply(
 
     case "currency": {
       const { amount, from, to } = snapshot.currencyConverter;
-      const converted = convertCurrency(amount, from, to);
+      const converted = convertCurrency(amount, from, to, rates);
+      const unitRate = convertCurrency(1, from, to, rates);
       return {
         detectedTool,
-        reply: `${formatCurrency(amount, from)} converts to ${formatCurrency(converted, to)} using the active FX reference rates (${from} to ${to}). Use the interactive converter below to swap currencies or compare all 8 supported currencies at a glance.`,
+        reply: `${formatCurrency(amount, from)} converts to ${formatCurrency(converted, to)} (1 ${from} = ${unitRate} ${to}). Use the interactive converter below to swap currencies or compare all 8 supported currencies at a glance.`,
       };
     }
 

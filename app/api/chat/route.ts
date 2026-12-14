@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
-import type { ChatApiRequest, ChatApiResponse, FinancialSnapshot } from "@/lib/types";
+import type {
+  ChatApiRequest,
+  ChatApiResponse,
+  CurrencyCode,
+  FinancialSnapshot,
+} from "@/lib/types";
+import { fetchLiveCurrencyRates } from "@/lib/liveRates";
 import {
   calculateCostCutting,
   calculateDailyLife,
@@ -15,7 +21,10 @@ import {
   normalizeSnapshot,
 } from "@/lib/financeMath";
 
-function buildDeterministicContext(snapshot: FinancialSnapshot): string {
+function buildDeterministicContext(
+  snapshot: FinancialSnapshot,
+  rates: Record<CurrencyCode, number>
+): string {
   const c = snapshot.currency;
   const fmt = (n: number) => formatCurrency(n, c);
 
@@ -28,7 +37,14 @@ function buildDeterministicContext(snapshot: FinancialSnapshot): string {
   const fxConverted = convertCurrency(
     snapshot.currencyConverter.amount,
     snapshot.currencyConverter.from,
-    snapshot.currencyConverter.to
+    snapshot.currencyConverter.to,
+    rates
+  );
+  const fxUnit = convertCurrency(
+    1,
+    snapshot.currencyConverter.from,
+    snapshot.currencyConverter.to,
+    rates
   );
 
   return [
@@ -36,7 +52,7 @@ function buildDeterministicContext(snapshot: FinancialSnapshot): string {
     `Education Loan: Principal ${fmt(snapshot.educationLoan.principal)}, Rate ${snapshot.educationLoan.annualRate}%, Moratorium ${snapshot.educationLoan.moratoriumMonths}mo, Payment ${fmt(edu.effectiveMonthlyPayment)}/mo, DTI ${edu.currentDtiPercent}%, Clearance ${edu.clearance.months}mo (${edu.clearance.days} days, ${edu.clearance.targetDateFormatted}), 1Y Wealth ${fmt(edu.wealth1Year)}, 5Y Wealth ${fmt(edu.wealth5Year)}.`,
     `General Loan: Principal ${fmt(snapshot.generalLoan.principal)}, Rate ${snapshot.generalLoan.annualRate}%, Tenure ${snapshot.generalLoan.tenureMonths}mo, EMI ${fmt(gen.emi)}/mo, DTI ${gen.dtiPercent}% (${gen.affordability}), Clearance ${gen.clearance.months}mo (${gen.clearance.days} days, ${gen.clearance.targetDateFormatted}).`,
     `Daily Life (${snapshot.dailyLife.mode}): Salary ${fmt(snapshot.dailyLife.monthlySalary)}, Expenses ${fmt(daily.totalExpenses)}/mo (${fmt(daily.dailyBurnRate)}/day), Surplus ${fmt(daily.monthlySurplus)}/mo, Target ${fmt(snapshot.dailyLife.pendingTabOrBuffer)}, Horizon ${daily.clearance.isFeasible ? `${daily.clearance.months}mo (${daily.clearance.days} days, ${daily.clearance.targetDateFormatted})` : "Unfeasible (no surplus)"}.`,
-    `Currency Converter: ${formatCurrency(snapshot.currencyConverter.amount, snapshot.currencyConverter.from)} = ${formatCurrency(fxConverted, snapshot.currencyConverter.to)}.`,
+    `Currency Converter: ${formatCurrency(snapshot.currencyConverter.amount, snapshot.currencyConverter.from)} = ${formatCurrency(fxConverted, snapshot.currencyConverter.to)} (Live rate: 1 ${snapshot.currencyConverter.from} = ${fxUnit} ${snapshot.currencyConverter.to}).`,
     `Salary: Gross ${fmt(snapshot.salary.annualGross)}/yr, Net ${fmt(salary.monthlyNet)}/mo (${fmt(salary.annualNet)}/yr), 50/30/20 = ${fmt(salary.needs50)} / ${fmt(salary.wants30)} / ${fmt(salary.savings20)}.`,
     `Daycare: ${snapshot.daycare.childrenCount} child(ren), ${snapshot.daycare.tier} tier, Sibling Discount ${fmt(daycare.siblingDiscountAmount)}, Total ${fmt(daycare.totalMonthlyCost)}/mo vs Budget ${fmt(snapshot.daycare.monthlyBudgetAllocation)}, Surplus/Gap ${fmt(daycare.monthlySurplusOrGap)}/mo, Savings Goal ${fmt(snapshot.daycare.targetSavingsGoal)} (${daycare.clearance.isFeasible ? `${daycare.clearance.months}mo, ${daycare.clearance.targetDateFormatted}` : "Unfeasible"}).`,
     `Cost Cutting (${snapshot.costCutting.targetLoan}): Saving ${fmt(cuts.totalMonthlySavings)}/mo (${fmt(cuts.totalAnnualSavings)}/yr), Clears ${cuts.monthsSaved}mo (${cuts.daysSaved} days) sooner on ${cuts.acceleratedClearance.targetDateFormatted}, Interest Saved ${fmt(cuts.interestSaved)}.`,
@@ -65,16 +81,20 @@ export async function POST(request: Request) {
   const snapshot: FinancialSnapshot = normalizeSnapshot(body?.financialSnapshot);
 
   const detectedTool = detectToolFromMessage(message);
+  const liveRates = await fetchLiveCurrencyRates();
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
   if (!apiKey) {
-    const fallback = generateFallbackReply(message, snapshot);
+    const fallback = generateFallbackReply(message, snapshot, liveRates.rates);
     return NextResponse.json<ChatApiResponse>(fallback, { status: 200 });
   }
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const deterministicSummary = buildDeterministicContext(snapshot);
+    const deterministicSummary = buildDeterministicContext(
+      snapshot,
+      liveRates.rates
+    );
     const promptContents = `User message: ${message}\n\nVerified live financial snapshot & deterministic calculations:\n${deterministicSummary}`;
     const config = {
       systemInstruction:
@@ -102,7 +122,7 @@ export async function POST(request: Request) {
     }
 
     if (!replyText) {
-      const fallback = generateFallbackReply(message, snapshot);
+      const fallback = generateFallbackReply(message, snapshot, liveRates.rates);
       return NextResponse.json<ChatApiResponse>(fallback, { status: 200 });
     }
 
@@ -114,7 +134,7 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch {
-    const fallback = generateFallbackReply(message, snapshot);
+    const fallback = generateFallbackReply(message, snapshot, liveRates.rates);
     return NextResponse.json<ChatApiResponse>(fallback, { status: 200 });
   }
 }

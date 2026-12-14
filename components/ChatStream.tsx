@@ -26,6 +26,20 @@ interface ChatStreamProps {
   onSwitchTargetLoan: (target: "education-loan" | "general-loan") => void;
 }
 
+function renderInlineBold(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#1F1F1F]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 function renderFormattedContent(content: string) {
   const paragraphs = content
     .split(/\n{2,}/)
@@ -42,7 +56,7 @@ function renderFormattedContent(content: string) {
       return (
         <ul key={idx} className="list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-[#1F1F1F]">
           {lines.map((line, lineIdx) => (
-            <li key={lineIdx}>{line.trim().slice(2)}</li>
+            <li key={lineIdx}>{renderInlineBold(line.trim().slice(2))}</li>
           ))}
         </ul>
       );
@@ -53,7 +67,7 @@ function renderFormattedContent(content: string) {
         key={idx}
         className="whitespace-pre-line text-[15px] leading-relaxed text-[#1F1F1F]"
       >
-        {paragraph}
+        {renderInlineBold(paragraph)}
       </p>
     );
   });

@@ -1,7 +1,9 @@
 "use client";
 
-import { ArrowLeftRight, Globe } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeftRight, Globe, RefreshCw } from "lucide-react";
 import type { CurrencyCode, CurrencyState } from "@/lib/types";
+import type { LiveRatesPayload } from "@/lib/liveRates";
 import {
   CURRENCY_RATES_USD,
   CURRENCY_SYMBOLS,
@@ -42,10 +44,51 @@ function sanitizeNonNegative(raw: string): number {
 }
 
 export function CurrencyCard({ state, onChange }: CurrencyCardProps) {
-  const converted = convertCurrency(state.amount, state.from, state.to);
+  const [rates, setRates] = useState<Record<CurrencyCode, number>>(
+    CURRENCY_RATES_USD
+  );
+  const [rateSource, setRateSource] = useState<"live" | "fallback">("fallback");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const loadLiveRates = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch("/api/rates");
+      if (!res.ok) return;
+      const data = (await res.json()) as LiveRatesPayload;
+      if (data?.rates) {
+        setRates(data.rates);
+        setRateSource(data.source);
+      }
+    } catch {
+      // Keep reference fallback rates when offline
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/rates")
+      .then((res) => (res.ok ? (res.json() as Promise<LiveRatesPayload>) : null))
+      .then((data) => {
+        if (active && data?.rates) {
+          setRates(data.rates);
+          setRateSource(data.source);
+        }
+      })
+      .catch(() => {
+        // Keep reference fallback rates when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const converted = convertCurrency(state.amount, state.from, state.to, rates);
   const unitRate =
-    CURRENCY_RATES_USD[state.from] > 0
-      ? convertCurrency(1, state.from, state.to)
+    rates[state.from] > 0
+      ? convertCurrency(1, state.from, state.to, rates)
       : 0;
 
   const handleSwap = () => {
@@ -62,7 +105,7 @@ export function CurrencyCard({ state, onChange }: CurrencyCardProps) {
       className="w-full rounded-3xl bg-white border border-[#E1E3E1] p-4 sm:p-6 shadow-sm space-y-5"
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-[#E9EEF6] text-[#0B57D0] flex items-center justify-center shrink-0">
             <Globe className="w-5 h-5" aria-hidden="true" />
@@ -72,13 +115,37 @@ export function CurrencyCard({ state, onChange }: CurrencyCardProps) {
               Multi-Currency Converter
             </h3>
             <p className="text-xs sm:text-sm text-[#444746]">
-              Instant live-matrix conversion across 8 global currencies
+              {rateSource === "live"
+                ? "Live FX market rates across 8 global currencies"
+                : "Reference FX rates across 8 global currencies"}
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center rounded-full bg-[#F0F4F9] px-3 py-1 text-xs font-medium text-[#444746] shrink-0">
-          1 {state.from} = {unitRate >= 10 ? unitRate.toFixed(2) : unitRate.toFixed(4)} {state.to}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F4F9] px-3 py-1.5 text-xs font-medium text-[#1F1F1F]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                rateSource === "live" ? "bg-[#137333]" : "bg-[#444746]"
+              }`}
+              aria-hidden="true"
+            />
+            1 {state.from} ={" "}
+            {unitRate >= 10 ? unitRate.toFixed(2) : unitRate.toFixed(4)} {state.to}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadLiveRates()}
+            disabled={isRefreshing}
+            aria-label="Refresh live exchange rates"
+            title="Refresh live exchange rates"
+            className="min-h-[44px] min-w-[44px] rounded-full bg-[#F0F4F9] hover:bg-[#E9EEF6] text-[#0B57D0] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
       </div>
 
       {/* Converter Controls */}
@@ -209,7 +276,7 @@ export function CurrencyCard({ state, onChange }: CurrencyCardProps) {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {CURRENCY_ORDER.map((code) => {
-            const value = convertCurrency(state.amount, state.from, code);
+            const value = convertCurrency(state.amount, state.from, code, rates);
             const isFrom = code === state.from;
             const isTo = code === state.to;
             return (
