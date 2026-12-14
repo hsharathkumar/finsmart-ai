@@ -14,8 +14,10 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://finsmart-ai.vercel.app";
+const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+const siteUrl = /^https?:\/\/.+/.test(rawSiteUrl)
+  ? rawSiteUrl.replace(/\/+$/, "")
+  : "https://finsmart-ai-eight.vercel.app";
 
 const siteTitle =
   "FinSmart AI — Education Loan, EMI & Daily Budget Calculator";
