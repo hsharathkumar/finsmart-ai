@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="finsmart-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B57D0" />
+      <stop offset="100%" stop-color="#1B6EF3" />
+    </linearGradient>
+    <linearGradient id="finsmart-spark" x1="160" y1="120" x2="352" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D3E3FD" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#finsmart-bg)" />
+  <!-- Minimalist Gemini 4-point star -->
+  <path
+    d="M256 108C256 189.7 211.7 234 130 234C211.7 234 256 278.3 256 360C256 278.3 300.3 234 382 234C300.3 234 256 189.7 256 108Z"
+    fill="url(#finsmart-spark)"
+  />
+  <!-- Subtle upward wealth bars -->
+  <rect x="158" y="370" width="38" height="38" rx="12" fill="#FFFFFF" fill-opacity="0.72" />
+  <rect x="237" y="348" width="38" height="60" rx="12" fill="#FFFFFF" fill-opacity="0.88" />
+  <rect x="316" y="324" width="38" height="84" rx="12" fill="#FFFFFF" />
+</svg>
