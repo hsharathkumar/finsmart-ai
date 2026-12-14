@@ -7,6 +7,7 @@ import { CALCULATOR_TOOLS } from "./ToolsDrawer";
 
 interface WelcomeHeroProps {
   currency: CurrencyCode;
+  seoIntro?: React.ReactNode;
   onSelectTool: (toolId: ToolId) => void;
   onSelectPrompt: (prompt: string) => void;
 }
@@ -32,6 +33,7 @@ const SAMPLE_PROMPTS: { label: string; prompt: string }[] = [
 
 export default function WelcomeHero({
   currency,
+  seoIntro,
   onSelectTool,
   onSelectPrompt,
 }: WelcomeHeroProps) {
@@ -44,16 +46,30 @@ export default function WelcomeHero({
           <span>FinSmart AI • {currency} Workspace</span>
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight text-[#1F1F1F] sm:text-4xl">
-          <span className="bg-gradient-to-r from-[#0B57D0] via-[#1B6EF3] to-[#4285F4] bg-clip-text text-transparent">
-            Hello,
-          </span>{" "}
-          let&apos;s plan your money.
-        </h1>
-        <p className="max-w-xl text-base leading-relaxed text-[#444746]">
-          Ask a financial question or launch one of 7 live calculators inline to model
-          exact payoff dates, cash flow, and wealth projections.
-        </p>
+        {seoIntro ? (
+          <>
+            <p className="text-3xl font-semibold tracking-tight text-[#1F1F1F] sm:text-4xl">
+              <span className="bg-gradient-to-r from-[#0B57D0] via-[#1B6EF3] to-[#4285F4] bg-clip-text text-transparent">
+                Hello,
+              </span>{" "}
+              let&apos;s plan your money.
+            </p>
+            <div className="space-y-1.5 pt-1">{seoIntro}</div>
+          </>
+        ) : (
+          <>
+            <h1 className="text-3xl font-semibold tracking-tight text-[#1F1F1F] sm:text-4xl">
+              <span className="bg-gradient-to-r from-[#0B57D0] via-[#1B6EF3] to-[#4285F4] bg-clip-text text-transparent">
+                Hello,
+              </span>{" "}
+              let&apos;s plan your money.
+            </h1>
+            <p className="max-w-xl text-base leading-relaxed text-[#444746]">
+              Ask a financial question or launch one of 7 live calculators inline to model
+              exact payoff dates, cash flow, and wealth projections.
+            </p>
+          </>
+        )}
       </div>
 
       {/* Quick-select tool chips: horizontally scrollable on mobile, clean grid on sm+ */}
